@@ -54,6 +54,13 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stabilize_strip import measure_strip_qc, find_core_dx, shift_frame, auto_detect_neck_y, ARCH_HEAD_RATIO
+from platform_compat import (  # noqa: E402  (path bootstrap must run first)
+    enable_utf8_console,
+    ensure_parent_dir,
+    safe_print,
+)
+
+enable_utf8_console()
 
 ARCH_CELL = {
     "chibi_32": 32,
@@ -301,11 +308,8 @@ def assemble_sheet(perspective, archetype, input_dir, prefix, output_path, patte
         sheet.paste(row_im, (0, r_idx * cell))
         row_reports.append(qc_row(row_im, cell, dir_code, head_ratio=head_ratio))
 
-    out_dir = os.path.dirname(os.path.abspath(output_path))
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
+    ensure_parent_dir(output_path)
     sheet.save(output_path)
-
     total_clips = sum(r["clipFrames"] for r in row_reports)
     total_empty = sum(r["emptyFrames"] for r in row_reports)
     max_wobble = max((r["torsoCxWobblePx"] for r in row_reports), default=0.0)
@@ -392,8 +396,12 @@ def main():
         head_ratio=args.head_ratio,
         neck_y=args.neck_y,
     )
-    print(json.dumps(rep, indent=2, ensure_ascii=False))
+    safe_print(json.dumps(rep, indent=2, ensure_ascii=False))
     if not rep["qc"]["pass"]:
+        safe_print(
+            "[WARN] QC did not pass (exit code 2). The sprite sheet was still written. "
+            "See qc.hint and qc.perRow for details."
+        )
         sys.exit(2)
 
 

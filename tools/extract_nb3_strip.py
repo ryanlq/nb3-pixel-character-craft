@@ -25,6 +25,15 @@ import argparse
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from platform_compat import (  # noqa: E402  (path bootstrap must run first)
+    enable_utf8_console,
+    ensure_parent_dir,
+    safe_print,
+)
+
+enable_utf8_console()
+
 SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ARCH_GRID = {
@@ -280,7 +289,7 @@ def extract_4_frames(img_path, archetype, ref2_path=None, out_strip_path=None):
         frame_stats.append({"frame": i + 1, "h": fh, "w": fw, "tx": tx, "ty": ty})
 
     if out_strip_path:
-        os.makedirs(os.path.dirname(out_strip_path), exist_ok=True)
+        ensure_parent_dir(out_strip_path)
         strip.save(out_strip_path)
 
     return {
@@ -427,7 +436,7 @@ def extract_8_frames_2x4(img_path, archetype, ref2_path=None, out_strip_path=Non
         frame_stats.append({"frame": f + 1, "h": fh, "w": fw, "tx": tx, "ty": ty, "y0": ty, "y1": ty + fh - 1})
 
     if out_strip_path:
-        os.makedirs(os.path.dirname(os.path.abspath(out_strip_path)), exist_ok=True)
+        ensure_parent_dir(out_strip_path)
         strip.save(out_strip_path)
 
     return {
@@ -596,7 +605,7 @@ def extract_4_frames_auto_pitch(img_path, archetype, out_strip_path=None):
         })
 
     if out_strip_path:
-        os.makedirs(os.path.dirname(os.path.abspath(out_strip_path)), exist_ok=True)
+        ensure_parent_dir(out_strip_path)
         strip.save(out_strip_path)
 
     # Zero-wobble integer X-alignment of F2..F4 against F1 using top-45% head template (eliminates ±0.5 rounding snap!)
@@ -637,6 +646,7 @@ def extract_4_frames_auto_pitch(img_path, archetype, out_strip_path=None):
                     fixed[:, :best_dx] = fi_arr[:, -best_dx:]
                 strip.paste(Image.fromarray(fixed, "RGBA"), (fi * cell, 0))
         if out_strip_path:
+            ensure_parent_dir(out_strip_path)
             strip.save(out_strip_path)
 
     return {
@@ -674,7 +684,7 @@ def main():
         res = extract_4_frames_auto_pitch(args.input, args.archetype, args.output)
     else:
         res = extract_4_frames(args.input, args.archetype, args.ref2, args.output)
-    print(json.dumps(res, ensure_ascii=False))
+    safe_print(json.dumps(res, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ Exports 16:9 1x4 #FF00FF NB3 pose cards (192x108 virtual grid -> 2560x1440 = 13.
 generous 48px slot spacing for fluffy hair, hats, and capes!) plus 1:1 ref_pose_idle_R.png.
 """
 
+import argparse
 import os
 import sys
 import json
@@ -25,7 +26,14 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAN_ROOT = os.path.join(REPO_ROOT, "mannequins")
 SAMPLES_ROOT = os.path.join(REPO_ROOT, "samples")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_mannequin_library as bml
+from platform_compat import (  # noqa: E402  (path bootstrap must run first)
+    enable_utf8_console,
+    safe_print,
+)
+
+enable_utf8_console()
+
+import build_mannequin_library as bml  # noqa: E402
 
 CFG = {
     "cell": 64,
@@ -282,12 +290,29 @@ def export_card_1x4(frames, out_path):
     card.convert("RGB").resize((2560, 1440), Image.NEAREST).save(out_path)
 
 
-def build_all():
-    out_dir = os.path.join(MAN_ROOT, "side_chibi_64", "side2")
+def build_all(out_root=None, samples_root=None, make_showcase=True):
+    """
+    Regenerate the side2 (``side_chibi_64``) mannequin suite.
+
+    Parameters
+    ----------
+    out_root : str | None
+        Directory that receives ``side_chibi_64/side2/`` and the updated
+        ``MANNEQUIN_CATALOG.json``.  Defaults to the repository's
+        ``mannequins/`` folder.
+    samples_root : str | None
+        Directory for the showcase GIF/PNG.  Defaults to the repository's
+        ``samples/`` folder.
+    make_showcase : bool
+        Set to ``False`` to skip the showcase GIF/PNG rendering.
+    """
+    man_root = os.path.join(out_root, "mannequins") if out_root else MAN_ROOT
+    samples = samples_root or SAMPLES_ROOT
+    out_dir = os.path.join(man_root, "side_chibi_64", "side2")
     card_dir = os.path.join(out_dir, "cards")
     os.makedirs(card_dir, exist_ok=True)
-    os.makedirs(os.path.join(SAMPLES_ROOT, "gifs"), exist_ok=True)
-    os.makedirs(os.path.join(SAMPLES_ROOT, "side2"), exist_ok=True)
+    os.makedirs(os.path.join(samples, "gifs"), exist_ok=True)
+    os.makedirs(os.path.join(samples, "side2"), exist_ok=True)
 
     cycles = build_cycles()
     for kind, fs_r in cycles.items():
@@ -306,7 +331,7 @@ def build_all():
                 clips += 1
         sh.save(os.path.join(out_dir, f"{kind}.png"))
         export_card_1x4(fs_r, os.path.join(card_dir, f"ref2_{kind}_R_1x4.png"))
-        print(f"[OK] side_chibi_64 / side2 / {kind:4s} -> 256x128 | y0={y0s} y1={y1s} clips={clips}")
+        safe_print(f"[OK] side_chibi_64 / side2 / {kind:4s} -> 256x128 | y0={y0s} y1={y1s} clips={clips}")
 
     # Export 1:1 idle pose guide for Step 1 ref1 creation!
     idle0 = Image.new("RGBA", (64, 64), (255, 0, 255, 255))
@@ -314,9 +339,21 @@ def build_all():
     idle0.convert("RGB").resize((1024, 1024), Image.NEAREST).save(os.path.join(card_dir, "ref_pose_idle_R.png"))
 
     # Update MANNEQUIN_CATALOG.json cleanly
-    cat_path = os.path.join(MAN_ROOT, "MANNEQUIN_CATALOG.json")
-    with open(cat_path, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
+    cat_path = os.path.join(man_root, "MANNEQUIN_CATALOG.json")
+    if os.path.exists(cat_path):
+        with open(cat_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+    else:
+        # The catalog is normally produced by build_mannequin_library.py.
+        # When this generator runs standalone we bootstrap a minimal catalog
+        # instead of crashing with FileNotFoundError.
+        manifest = {"perspectives": {}, "archetypes": {}}
+        safe_print(
+            "[WARN] MANNEQUIN_CATALOG.json not found - bootstrapping a minimal one. "
+            "Run build_mannequin_library.py first for the full catalog."
+        )
+    manifest.setdefault("perspectives", {})
+    manifest.setdefault("archetypes", {})
 
     manifest["perspectives"]["side2"] = {
         "label": "2D 横版卷轴 2 向 (Side-Scroller Chibi · MapleStory Style)",
@@ -345,7 +382,11 @@ def build_all():
     }
     with open(cat_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
-    print("[OK] Updated MANNEQUIN_CATALOG.json with side2 & side_chibi_64")
+    safe_print("[OK] Updated MANNEQUIN_CATALOG.json with side2 & side_chibi_64")
+
+    if not make_showcase:
+        safe_print("[i] Showcase GIF/PNG skipped (--no-showcase).")
+        return
 
     # Render CC0 Mannequin 4-Action In-Place Animated GIF for README & Viewer!
     W, H = 820, 290
@@ -365,7 +406,7 @@ def build_all():
             bg.paste(sp, (px, gy - 58 * 3 + 3), sp)
             d.text((px + 54, gy + 12), lbl, fill=(255, 250, 242))
         gif_frames.append(bg)
-    gif_path = os.path.join(SAMPLES_ROOT, "gifs", "demo_side2_mannequin_cycles.gif")
+    gif_path = os.path.join(samples, "gifs", "demo_side2_mannequin_cycles.gif")
     gif_frames[0].save(gif_path, save_all=True, append_images=gif_frames[1:], duration=180, loop=0, optimize=False)
 
     # Render 4-cycle static showcase PNG
@@ -380,9 +421,53 @@ def build_all():
         for ci, im_r in enumerate(cycles[k]):
             up = im_r.resize((cw, cw), Image.NEAREST)
             sh_im.paste(up, (124 + ci * cw, yt), up)
-    sh_im.save(os.path.join(SAMPLES_ROOT, "side2", "showcase_side2_mannequins.png"))
-    print(f"[OK] Saved {gif_path}")
+    sh_im.save(os.path.join(samples, "side2", "showcase_side2_mannequins.png"))
+    safe_print(f"[OK] Saved {gif_path}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Generate the side2 (side_chibi_64) 2D side-scroller mannequin suite.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Examples:\n"
+            "  # Regenerate in place (overwrites the repo's mannequins/ and samples/ folders)\n"
+            "  python tools/build_side2_mannequins.py\n\n"
+            "  # Regenerate into a custom directory, keeping the skill install read-only\n"
+            "  python tools/build_side2_mannequins.py --output-dir ./my_lib\n\n"
+            "  # Skip the showcase GIF/PNG\n"
+            "  python tools/build_side2_mannequins.py --no-showcase\n"
+        ),
+    )
+    ap.add_argument(
+        "--output-dir",
+        default=None,
+        help="Directory that receives side_chibi_64/side2/ and MANNEQUIN_CATALOG.json. "
+             "Defaults to the repository's mannequins/ folder.",
+    )
+    ap.add_argument(
+        "--samples-dir",
+        default=None,
+        help="Directory for the showcase GIF/PNG. Defaults to the repository's samples/ folder.",
+    )
+    ap.add_argument(
+        "--no-showcase",
+        action="store_true",
+        help="Skip rendering the showcase GIF and PNG.",
+    )
+    args = ap.parse_args(argv)
+
+    out_root = os.path.abspath(args.output_dir) if args.output_dir else None
+    if out_root:
+        os.makedirs(out_root, exist_ok=True)
+    samples_root = os.path.abspath(args.samples_dir) if args.samples_dir else None
+
+    build_all(
+        out_root=out_root,
+        samples_root=samples_root,
+        make_showcase=not args.no_showcase,
+    )
 
 
 if __name__ == "__main__":
-    build_all()
+    main()

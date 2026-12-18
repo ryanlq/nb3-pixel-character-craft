@@ -16,11 +16,24 @@ Camera Perspectives:
 Every archetype also exports 16:9 #FF00FF NB3 ref2 pose cards (strictly obeying >=10x real px per virtual px at 2K!).
 """
 
+import argparse
 import os
 import json
 import math
+import sys
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from platform_compat import (  # noqa: E402  (path bootstrap must run first)
+    enable_utf8_console,
+    ensure_parent_dir,
+    load_font,
+    safe_print,
+)
+
+enable_utf8_console()
 
 OUT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAN_ROOT = os.path.join(OUT_ROOT, "mannequins")
@@ -673,8 +686,30 @@ def export_nb3_cards(sheet, cfg, persp_id, kind, out_card_dir):
             up2.save(f"{out_card_dir}/ref2_{kind}_{dcode}_2x4.png")
 
 
-def build_all():
-    cat_path = f"{MAN_ROOT}/MANNEQUIN_CATALOG.json"
+def build_all(out_root=None, qc_dir=None, make_qc=True):
+    """
+    Regenerate the full mannequin library.
+
+    Parameters
+    ----------
+    out_root : str | None
+        Directory that will receive the ``<archetype>/<perspective>/`` tree and
+        ``MANNEQUIN_CATALOG.json``.  Defaults to the repository's
+        ``mannequins/`` folder.  Supplying a custom directory keeps the
+        installed skill read-only, which is the documented workflow.
+    qc_dir : str | None
+        Where the QC comparison boards are written.  Defaults to
+        ``<repo>/scratch_qc``.
+    make_qc : bool
+        Set to ``False`` to skip the QC board rendering entirely (useful on
+        headless machines without any usable font).
+    """
+    man_root = os.path.join(out_root, "mannequins") if out_root else MAN_ROOT
+    qc_out = qc_dir or QC_DIR
+    os.makedirs(man_root, exist_ok=True)
+    os.makedirs(qc_out, exist_ok=True)
+
+    cat_path = os.path.join(man_root, "MANNEQUIN_CATALOG.json")
     if os.path.exists(cat_path):
         with open(cat_path, "r", encoding="utf-8") as f:
             manifest = json.load(f)
@@ -706,8 +741,8 @@ def build_all():
         }
 
         for pid, pdef in PERSPECTIVES.items():
-            out_dir = f"{MAN_ROOT}/{aid}/{pid}"
-            card_dir = f"{out_dir}/cards"
+            out_dir = os.path.join(man_root, aid, pid)
+            card_dir = os.path.join(out_dir, "cards")
             os.makedirs(out_dir, exist_ok=True)
             n_rows = len(pdef["dirs"])
 
@@ -717,16 +752,27 @@ def build_all():
                     for f_i in range(8):
                         im = build_frame(cfg, pdef["pitch_sin"], kind, f_i, dnum, yaw)
                         sh.paste(im, (f_i * cell, r_i * cell))
-                sh.save(f"{out_dir}/{kind}.png")
+                sh.save(os.path.join(out_dir, f"{kind}.png"))
                 export_nb3_cards(sh, cfg, pid, kind, card_dir)
-                print(f"[OK] {aid:10s} / {pid:8s} / {kind:4s} -> {cell*8}x{cell*n_rows}")
+                safe_print(f"[OK] {aid:10s} / {pid:8s} / {kind:4s} -> {cell*8}x{cell*n_rows}")
 
-    with open(f"{MAN_ROOT}/MANNEQUIN_CATALOG.json", "w", encoding="utf-8") as f:
+    with open(cat_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
+    if not make_qc:
+        safe_print("[i] QC boards skipped (--no-qc).")
+        return
+
     # Render Master Comparison QC Board 1: All 4 Archetypes Walk (Iso8 SE + TopDown4 S & E) side-by-side!
-    font = ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc", 14)
-    font_s = ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc", 12)
+    # NOTE: the original code hard-coded "/System/Library/Fonts/STHeiti Medium.ttc",
+    # which crashed on Windows and Linux. load_font() now resolves a platform
+    # appropriate CJK-capable TTF and falls back to Pillow's built-in font.
+    font, font_desc = load_font(14)
+    font_s, _font_s_desc = load_font(12)
+    if font is None:
+        safe_print("[WARN] No usable font found - QC board text will be omitted.")
+    else:
+        safe_print(f"[i] QC board font: {font_desc}")
     LW = 316
     bd = Image.new("RGBA", (LW + 8 * 116, 42 + 4 * 124), (226, 218, 206, 255))
     dr = ImageDraw.Draw(bd)
@@ -747,8 +793,8 @@ def build_all():
         if line2:
             dr.text((12, y0 + 84), line2, fill=(185, 176, 164, 255), font=font_s)
 
-        iso_w = Image.open(f"{MAN_ROOT}/{aid}/iso8/walk.png").convert("RGBA")
-        td_w  = Image.open(f"{MAN_ROOT}/{aid}/topdown4/walk.png").convert("RGBA")
+        iso_w = Image.open(os.path.join(man_root, aid, "iso8", "walk.png")).convert("RGBA")
+        td_w  = Image.open(os.path.join(man_root, aid, "topdown4", "walk.png")).convert("RGBA")
         zoom = max(1, int(round(108 / cell)))
         sz = min(114, cell * zoom)
 
@@ -766,9 +812,9 @@ def build_all():
         dr.line([(LW - 2 + 4 * 116, y0), (LW - 2 + 4 * 116, y0 + 118)], fill=(180, 96, 84, 255), width=2)
         dr.line([(LW - 2 + 6 * 116, y0), (LW - 2 + 6 * 116, y0 + 118)], fill=(90, 145, 175, 255), width=2)
 
-    out_master = f"{QC_DIR}/qc_4_archetypes_master_walk.png"
+    out_master = os.path.join(qc_out, "qc_4_archetypes_master_walk.png")
     bd.save(out_master)
-    print(f"SAVED MASTER QC: {out_master}")
+    safe_print(f"SAVED MASTER QC: {out_master}")
 
     # Render Master Comparison QC Board 2: All 4 Archetypes RUN (Iso8 SE/NE + TopDown4 S/E)!
     bd2 = Image.new("RGBA", (LW + 8 * 116, 42 + 4 * 124), (226, 218, 206, 255))
@@ -782,8 +828,8 @@ def build_all():
         dr2.rectangle([4, y0, LW - 6, y0 + 118], fill=(48, 44, 40, 255) if ri % 2 == 0 else (58, 53, 48, 255))
         dr2.text((12, y0 + 18), f"{cfg['name']} RUN", fill=(255, 232, 178, 255), font=font)
         dr2.text((12, y0 + 48), f"{cell}×{cell} · 身高 {cfg['target_h']} · {cfg['ratio']}", fill=(165, 235, 200, 255), font=font_s)
-        iso_r = Image.open(f"{MAN_ROOT}/{aid}/iso8/run.png").convert("RGBA")
-        td_r  = Image.open(f"{MAN_ROOT}/{aid}/topdown4/run.png").convert("RGBA")
+        iso_r = Image.open(os.path.join(man_root, aid, "iso8", "run.png")).convert("RGBA")
+        td_r  = Image.open(os.path.join(man_root, aid, "topdown4", "run.png")).convert("RGBA")
         zoom = max(1, int(round(108 / cell)))
         sz = min(114, cell * zoom)
         slots = [
@@ -798,10 +844,50 @@ def build_all():
         dr2.line([(LW - 2 + 4 * 116, y0), (LW - 2 + 4 * 116, y0 + 118)], fill=(180, 96, 84, 255), width=2)
         dr2.line([(LW - 2 + 6 * 116, y0), (LW - 2 + 6 * 116, y0 + 118)], fill=(90, 145, 175, 255), width=2)
 
-    out_run = f"{QC_DIR}/qc_4_archetypes_master_run.png"
+    out_run = os.path.join(qc_out, "qc_4_archetypes_master_run.png")
     bd2.save(out_run)
-    print(f"SAVED MASTER RUN QC: {out_run}")
+    safe_print(f"SAVED MASTER RUN QC: {out_run}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Generate the 4-archetype x 2-perspective CC0 2-Bone IK mannequin library.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Examples:\n"
+            "  # Regenerate in place (overwrites the repo's mannequins/ folder)\n"
+            "  python tools/build_mannequin_library.py\n\n"
+            "  # Regenerate into a custom directory, keeping the skill install read-only\n"
+            "  python tools/build_mannequin_library.py --output-dir ./my_lib\n\n"
+            "  # Headless machine: skip the QC comparison boards entirely\n"
+            "  python tools/build_mannequin_library.py --no-qc\n"
+        ),
+    )
+    ap.add_argument(
+        "--output-dir",
+        default=None,
+        help="Directory that receives <archetype>/<perspective>/ and MANNEQUIN_CATALOG.json. "
+             "Defaults to the repository's mannequins/ folder.",
+    )
+    ap.add_argument(
+        "--qc-dir",
+        default=None,
+        help="Directory for the QC comparison boards. Defaults to <repo>/scratch_qc.",
+    )
+    ap.add_argument(
+        "--no-qc",
+        action="store_true",
+        help="Skip rendering the QC comparison boards (fastest; safe without any font).",
+    )
+    args = ap.parse_args(argv)
+
+    out_root = os.path.abspath(args.output_dir) if args.output_dir else None
+    if out_root:
+        os.makedirs(out_root, exist_ok=True)
+    qc_dir = os.path.abspath(args.qc_dir) if args.qc_dir else None
+
+    build_all(out_root=out_root, qc_dir=qc_dir, make_qc=not args.no_qc)
 
 
 if __name__ == "__main__":
-    build_all()
+    main()

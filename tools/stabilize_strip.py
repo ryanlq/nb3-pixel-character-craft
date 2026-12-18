@@ -35,6 +35,15 @@ import argparse
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from platform_compat import (  # noqa: E402  (path bootstrap must run first)
+    enable_utf8_console,
+    ensure_parent_dir,
+    safe_print,
+)
+
+enable_utf8_console()
+
 
 ARCH_HEAD_RATIO = {
     32: 0.50,
@@ -294,7 +303,7 @@ def stabilize_strip(in_path, out_path, lock_head=False, neck_y_override=None, he
 
     out_arr = np.concatenate(aligned, axis=1)
     out_im = Image.fromarray(out_arr, "RGBA")
-    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    ensure_parent_dir(out_path)
     out_im.save(out_path)
 
     after_qc = measure_strip_qc(out_arr, cell, neck_rel=head_ratio)
@@ -334,7 +343,7 @@ def main():
         ref_frame=args.ref_frame,
         symmetric_bob=args.sym_bob and not args.no_sym_bob,
     )
-    print(json.dumps(rep, indent=2, ensure_ascii=False))
+    safe_print(json.dumps(rep, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
