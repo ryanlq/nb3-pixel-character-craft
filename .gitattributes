@@ -1,0 +1,25 @@
+# Normalize text files to LF in the repository and check them out with the
+# platform's native line endings. Prevents mixed line endings between
+# Windows and Linux/macOS checkouts, which otherwise produce noisy diffs.
+* text=auto
+
+*.py    text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.html  text eol=lf
+*.css   text eol=lf
+*.js    text eol=lf
+*.txt   text eol=lf
+
+# Binary assets - never touch line endings
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.ttf   binary
+*.ttc   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
