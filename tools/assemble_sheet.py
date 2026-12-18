@@ -26,8 +26,11 @@ with automatic horizontal mirroring to save 40% generation cost:
       Output row order     : 0:SE, 1:SW, 2:NE, 3:NW
 
 Usage examples:
+  # `uv run ... python` works on Windows, Linux and macOS alike.
+  # With a plain interpreter use `python` on Windows, `python3` on Linux/macOS.
+
   # Assemble a 4-direction Top-Down walk sheet (reads {prefix}_{DIR}_{h0|h1}.png):
-  uv run --with pillow --with numpy python3 tools/assemble_sheet.py \\
+  uv run --with pillow --with numpy python tools/assemble_sheet.py \\
     --perspective topdown4 \\
     --archetype studio_64 \\
     --input-dir samples/topdown4 \\
@@ -36,7 +39,7 @@ Usage examples:
     --emit-meta
 
   # Assemble an 8-direction Isometric walk sheet:
-  uv run --with pillow --with numpy python3 tools/assemble_sheet.py \\
+  uv run --with pillow --with numpy python tools/assemble_sheet.py \\
     --perspective iso8 \\
     --archetype studio_64 \\
     --input-dir ./strips \\

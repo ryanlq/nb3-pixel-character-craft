@@ -98,7 +98,7 @@ Inspect [STARTER_CATALOG.json](./starters/STARTER_CATALOG.json) and [MANNEQUIN_C
 1. **Restyle a Style Starter (`ref1`)**: Pass `<SKILL_DIR>/starters/<arch>/<style>_nb3_card.png` as Image 1 (`1:1`, `1K`, **Template A1** in [prompt-templates.md](./references/prompt-templates.md)). Verify `ref1` with the user.
 2. **Pilot Gate (1 Canonical Direction)**: Stamp `SE` (`iso8`) or `S` (`topdown4`) using `ref2_<cycle>_<DIR>_2x4.png` (`4:3`, `2K`, **Template B0**; use `_h0/_h1` for `heroic_128`). Extract:
 ```bash
-uv run --with pillow --with numpy python3 <SKILL_DIR>/tools/extract_nb3_strip.py \
+uv run --with pillow --with numpy python <SKILL_DIR>/tools/extract_nb3_strip.py \
   --input pixel_chars/<char>/raw/<char>_<DIR>_2x4.jpg \
   --archetype <arch> \
   --output pixel_chars/<char>/strips/<char>_<DIR>_2x4.png
@@ -106,7 +106,7 @@ uv run --with pillow --with numpy python3 <SKILL_DIR>/tools/extract_nb3_strip.py
 3. **Batch Remaining Canonical Directions**: `S, E, NE, N` (`iso8`, 4 calls) or `E, N` (`topdown4`, 2 calls). Remember Back-View Zero-Eyes for `N`/`NE`!
 4. **Assemble & Auto-Mirror**:
 ```bash
-uv run --with pillow --with numpy python3 <SKILL_DIR>/tools/assemble_sheet.py \
+uv run --with pillow --with numpy python <SKILL_DIR>/tools/assemble_sheet.py \
   --perspective <topdown4|iso8> \
   --archetype <arch> \
   --input-dir pixel_chars/<char>/strips \
@@ -120,12 +120,12 @@ uv run --with pillow --with numpy python3 <SKILL_DIR>/tools/assemble_sheet.py \
 2. **Generate Complete 4-Frame Walk / Run / Jump / Idle (`16:9`, `2K` · 1 Call!)**: Pass `Image 1 = ref1` and `Image 2 = <SKILL_DIR>/mannequins/side_chibi_64/side2/cards/ref2_<cycle>_R_1x4.png` using **Template S2**.
 3. **Native-Pitch Extract & Auto-Mirror Left + Right (`256×128`)**:
 ```bash
-uv run --with pillow --with numpy python3 <SKILL_DIR>/tools/extract_nb3_strip.py \
+uv run --with pillow --with numpy python <SKILL_DIR>/tools/extract_nb3_strip.py \
   --input pixel_chars/<char>/raw/<char>_walk_R_1x4.jpg \
   --archetype side_chibi_64 \
   --output pixel_chars/<char>/strips/<char>_R.png
 
-uv run --with pillow --with numpy python3 <SKILL_DIR>/tools/assemble_sheet.py \
+uv run --with pillow --with numpy python <SKILL_DIR>/tools/assemble_sheet.py \
   --perspective side2 \
   --archetype side_chibi_64 \
   --input-dir pixel_chars/<char>/strips \
@@ -151,7 +151,19 @@ Use `<SKILL_DIR>/mannequins/actions/cards/ref2_uni_*.png` (4-frame loops, see [A
 
 - Preview all 12 Style Starters, all CC0 `iso8` / `topdown4` / **`side2`** mannequins, and the playable WASD sandbox:
 ```bash
-cd <SKILL_DIR> && python3 -m http.server 8899
+cd <SKILL_DIR> && python -m http.server 8899
 # Open http://127.0.0.1:8899/viewer/
 ```
 - Regenerate or customize mannequins procedurally via `<SKILL_DIR>/tools/build_mannequin_library.py` (`iso8`/`topdown4`) and `<SKILL_DIR>/tools/build_side2_mannequins.py` (`side2`).
+
+---
+
+## 6. Cross-Platform Notes (Windows / Linux / macOS)
+
+- **Interpreter**: the commands above use `uv run ... python` — `uv` picks the interpreter, so one line works on every OS. With a plain Python use `python` on Windows, `python3` on Linux/macOS.
+- **Shell syntax**: the `\` line continuations are POSIX/bash. In Windows PowerShell write the command on one line or use `cmd.exe`.
+- **Read-only skill installs**: the generators write into the repo by default. Use `build_mannequin_library.py --output-dir <DIR>` and `build_side2_mannequins.py --output-dir <DIR> --samples-dir <DIR>` to keep `<SKILL_DIR>` untouched (recommended when the skill lives in a read-only plugin folder).
+- **Determinism**: mannequin generation is pixel-identical on Windows, Linux and macOS. PNG *bytes* may differ because Pillow versions emit different zlib streams — compare pixels, not bytes.
+- **Fonts**: only the two QC comparison boards need a font. The tools auto-detect a CJK-capable TTF per platform and fall back to Pillow's built-in font; `--no-qc` skips the boards entirely.
+- **Output paths**: an `--output` with no directory part writes into the current working directory; missing parent folders are created automatically.
+- **Exit codes**: `assemble_sheet.py` exits `2` when the QC gate reports a warning (the sheet is still written). Read `qc.hint` / `qc.perRow` in the JSON report. Other tools exit `0` on success, `1` on error.

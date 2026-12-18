@@ -22,7 +22,9 @@ Pipeline:
   4. Honest Post-QC: verifies 0.0px wobble, 0.0% head pixel boiling, and 0 clips.
 
 Usage:
-  uv run --with pillow --with numpy python3 tools/stabilize_strip.py \
+  # `uv run ... python` works on Windows, Linux and macOS alike.
+  # With a plain interpreter use `python` on Windows, `python3` on Linux/macOS.
+  uv run --with pillow --with numpy python tools/stabilize_strip.py \
     --input forest_witch_SE_walk.png \
     --output forest_witch_SE_walk_stabilized.png \
     --lock-head

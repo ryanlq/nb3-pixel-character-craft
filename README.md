@@ -169,14 +169,19 @@ git clone https://github.com/cayden970207/nb3-pixel-character-craft.git ./.agent
 
 All Python tools run zero-setup with [`uv`](https://docs.astral.sh/uv/) (requires only `pillow` + `numpy`):
 
+> **Windows / Linux / macOS:** the commands below use `uv run ... python`. `uv` resolves the
+> interpreter for you, so the same line works on every OS. If you invoke the scripts with a
+> plain Python instead, use `python` on Windows and `python3` on Linux/macOS.
+> On Windows PowerShell, write each command on a single line (no `\` line continuations) or use `cmd.exe`.
+
 ```bash
 # 🆕 1A. V2 2D Side-Scroller (side2) — Native-Pitch Extract + Auto-Mirror Left & Right (256x128 @ 180ms/f!)
-uv run --with pillow --with numpy python3 tools/extract_nb3_strip.py \
+uv run --with pillow --with numpy python tools/extract_nb3_strip.py \
   --input my_char/raw/hero_side2_walk_R_1x4.jpg \
   --archetype side_chibi_64 \
   --output my_char/strips/hero_R.png
 
-uv run --with pillow --with numpy python3 tools/assemble_sheet.py \
+uv run --with pillow --with numpy python tools/assemble_sheet.py \
   --perspective side2 \
   --archetype side_chibi_64 \
   --input-dir my_char/strips \
@@ -186,13 +191,13 @@ uv run --with pillow --with numpy python3 tools/assemble_sheet.py \
 # (Optional: add --lock-head if NB3 introduced subtle 1px hair highlight shimmer; auto-uses head_ratio=0.50!)
 
 # 1B. Isometric 8-Dir / Top-Down 4-Dir — Single-Shot 4:3 2x4 Extract (--layout auto also supports 16:9 1x4!)
-uv run --with pillow --with numpy python3 tools/extract_nb3_strip.py \
+uv run --with pillow --with numpy python tools/extract_nb3_strip.py \
   --input my_char/raw/hero_SE_2x4.jpg \
   --archetype studio_64 \
   --output my_char/strips/hero_SE_2x4.png
 
 # 2. One-click assemble + auto-mirror + honest Gait Physics QC (foot planting, bob span, neck shear!)
-uv run --with pillow --with numpy python3 tools/assemble_sheet.py \
+uv run --with pillow --with numpy python tools/assemble_sheet.py \
   --perspective topdown4 \
   --archetype studio_64 \
   --input-dir samples/topdown4 \
@@ -201,9 +206,21 @@ uv run --with pillow --with numpy python3 tools/assemble_sheet.py \
   --emit-meta
 
 # 3. Launch the Interactive Viewer (Style Starters + 8-Dir Compass + V2 Side-Scroller + WASD Sandbox!)
-python3 -m http.server 8899
+#    (use `python3` instead of `python` on Linux/macOS)
+python -m http.server 8899
 # Open http://127.0.0.1:8899/viewer/
 ```
+
+### 🖥️ Platform Notes & Exit Codes
+
+| Topic | Behaviour |
+|---|---|
+| **Font (QC boards only)** | `build_mannequin_library.py` renders two QC comparison boards with Chinese labels. It auto-detects a CJK-capable font (Windows `msyh.ttc`/`simhei.ttf`, macOS `Songti.ttc`/`STHeiti`, Linux `NotoSansCJK`/`wqy-zenhei`/`DejaVuSans`). If none is installed it falls back to Pillow's built-in font instead of crashing. Use `--no-qc` to skip the boards entirely. |
+| **Mannequin generation** | Fully deterministic and **pixel-identical on Windows, Linux and macOS** (verified on Debian 13 x86_64, Ubuntu 24.04 ARM64 and Windows 11). PNG *bytes* can differ across machines because Pillow versions emit different zlib streams — compare pixels, not bytes, when diffing generated output. |
+| **Output directory** | `assemble_sheet.py` / `extract_nb3_strip.py` / `stabilize_strip.py` create missing parent folders automatically. An `--output` value with no directory part (`out.png`) writes into the current working directory. |
+| **Read-only installs** | The generators write into the repo by default. Use `build_mannequin_library.py --output-dir DIR` and `build_side2_mannequins.py --output-dir DIR --samples-dir DIR` to keep an installed skill directory untouched. |
+| **Console encoding** | The tools force UTF-8 stdout and transliterate characters a legacy code page (e.g. GBK on Chinese Windows) cannot encode, so they never die with `UnicodeEncodeError`. |
+| **Exit codes** | `assemble_sheet.py` exits `0` on success and `2` when the QC gate reports a warning (the sheet is still written — read `qc.hint` and `qc.perRow` in the JSON report). The other tools exit `0` on success and `1` on error. |
 
 See [references/engine-import-guide.md](./references/engine-import-guide.md) for Godot 4, Unity, Phaser 3, and RPG Maker `foot_y` pivot & FPS cheat sheets.
 
@@ -233,7 +250,8 @@ nb3-pixel-character-craft/
 │   ├── build_side2_mannequins.py  # 🆕 V2 2D Side-Scroller Chibi CC0 generator (idle/walk/run/jump)
 │   ├── extract_nb3_strip.py       # Lossless virtual-grid + V2 --auto-pitch native-pitch extractor
 │   ├── stabilize_strip.py         # Rigid head/hat stabilizer & honest gait physics QC
-│   └── assemble_sheet.py          # One-click sheet stitcher, auto-mirror & QC auditor (iso8/topdown4/side2)
+│   ├── assemble_sheet.py          # One-click sheet stitcher, auto-mirror & QC auditor (iso8/topdown4/side2)
+│   └── platform_compat.py         # Windows/Linux/macOS helpers (font discovery, UTF-8 stdout, safe paths)
 ├── samples/                       # Verified showcase posters, 7 animated GIFs & playable strips
 └── viewer/
     └── index.html                 # Interactive integer-zoom live previewer + WASD playable sandbox
